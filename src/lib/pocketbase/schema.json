@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T01:47:20.504Z",
+  "generatedAt": "2026-11-09T01:56:42.970Z",
   "collections": [
     {
       "name": "users",
@@ -126,9 +126,6 @@
             "SECRETARIA",
             "ESTORNO DE TAXA",
             "OUTRO",
-            "Consulta",
-            "Procedimento",
-            "Exame",
             "Folha de Pagamento"
           ]
         },
