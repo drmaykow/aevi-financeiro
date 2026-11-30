@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
@@ -13,6 +14,7 @@ import {
 } from '@/components/ui/select'
 import { createTransaction } from '@/services/transactions'
 import { useToast } from '@/hooks/use-toast'
+import { AccountTypeField } from '@/components/financeiro/AccountTypeField'
 
 const schema = z.object({
   date: z.string().min(1, 'Preencha este campo'),
@@ -20,6 +22,8 @@ const schema = z.object({
   patient: z.string().min(1, 'Informe o nome da paciente'),
   amount: z.number().min(1, 'Preencha este campo'),
   payment_method: z.enum(['PIX', 'DINHEIRO', 'CARTÃO DE CRÉDITO']),
+  account_type: z.enum(['PJ', 'PF'], { message: 'Selecione a conta recebida (PJ ou PF)' }),
+  _autoPJ: z.boolean().optional(),
 })
 
 const getLocalDate = () => {
@@ -40,12 +44,27 @@ export function TaxaForm({ onSuccess, onCancel }: { onSuccess: () => void; onCan
       patient: '',
       amount: 0,
       payment_method: undefined,
+      account_type: undefined,
+      _autoPJ: false,
     },
   })
 
   const doc = form.watch('doctor')
   const amount = form.watch('amount')
   const payment = form.watch('payment_method')
+
+  // Crédito é sempre conta PJ: marca e trava automaticamente
+  useEffect(() => {
+    if (payment === 'CARTÃO DE CRÉDITO') {
+      if (form.watch('account_type') !== 'PJ') {
+        form.setValue('account_type', 'PJ', { shouldValidate: true })
+        form.setValue('_autoPJ', true)
+      }
+    } else if (payment && form.watch('account_type') === 'PJ' && form.getValues('_autoPJ')) {
+      form.setValue('account_type', undefined, { shouldValidate: false })
+      form.setValue('_autoPJ', false)
+    }
+  }, [payment, form])
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
     try {
@@ -57,6 +76,7 @@ export function TaxaForm({ onSuccess, onCancel }: { onSuccess: () => void; onCan
         patient: data.patient,
         amount: data.amount,
         payment_method: data.payment_method as any,
+        account_type: data.account_type,
         net_amount: data.amount,
       })
       toast({
@@ -69,6 +89,8 @@ export function TaxaForm({ onSuccess, onCancel }: { onSuccess: () => void; onCan
         patient: '',
         amount: 0,
         payment_method: undefined,
+        account_type: undefined,
+        _autoPJ: false,
       })
       onSuccess()
     } catch (e) {
@@ -166,6 +188,15 @@ export function TaxaForm({ onSuccess, onCancel }: { onSuccess: () => void; onCan
             </Button>
           ))}
         </div>
+      </div>
+
+      <div>
+        <AccountTypeField
+          value={form.watch('account_type')}
+          paymentMethod={payment}
+          onChange={(v) => form.setValue('account_type', v, { shouldValidate: true })}
+          error={form.formState.errors.account_type?.message}
+        />
       </div>
 
       <Button

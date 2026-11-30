@@ -21,6 +21,7 @@ export interface TransactionRecord {
   card_machine?: string
   is_recurring?: boolean
   nf_emitida?: boolean
+  account_type?: 'PJ' | 'PF'
   created?: string
   expand?: {
     card_machine?: {

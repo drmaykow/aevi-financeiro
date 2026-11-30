@@ -16,6 +16,7 @@ import { createTransaction } from '@/services/transactions'
 import { getCardMachines, getProcedures, CardMachine, Procedure } from '@/services/settings'
 import { useToast } from '@/hooks/use-toast'
 import { formatCurrency } from '@/lib/utils'
+import { AccountTypeField } from '@/components/financeiro/AccountTypeField'
 
 const schema = z
   .object({
@@ -26,6 +27,8 @@ const schema = z
     procedures: z.array(z.string()).min(1, 'Selecione ao menos um procedimento'),
     amount: z.number().min(0.01, 'Preencha este campo'),
     payment_method: z.enum(['PIX', 'DINHEIRO', 'CARTÃO DE CRÉDITO']),
+    account_type: z.enum(['PJ', 'PF'], { message: 'Selecione a conta recebida (PJ ou PF)' }),
+    _autoPJ: z.boolean().optional(),
     card_machine: z.string().optional(),
     installments: z.number().optional(),
   })
@@ -68,6 +71,7 @@ export function ConsultaForm({
       procedures: [],
       amount: 0,
       payment_method: undefined,
+      account_type: undefined,
     },
   })
 
@@ -81,6 +85,19 @@ export function ConsultaForm({
   const payment = form.watch('payment_method')
   const machineId = form.watch('card_machine')
   const inst = form.watch('installments')
+
+  // Crédito é sempre conta PJ: marca e trava automaticamente
+  useEffect(() => {
+    if (payment === 'CARTÃO DE CRÉDITO') {
+      if (form.watch('account_type') !== 'PJ') {
+        form.setValue('account_type', 'PJ', { shouldValidate: true })
+        form.setValue('_autoPJ', true)
+      }
+    } else if (payment && form.watch('account_type') === 'PJ' && form.getValues('_autoPJ')) {
+      form.setValue('account_type', undefined, { shouldValidate: false })
+      form.setValue('_autoPJ', false)
+    }
+  }, [payment, form])
 
   useEffect(() => {
     if (payment === 'CARTÃO DE CRÉDITO' && machineId && inst && amount) {
@@ -105,6 +122,7 @@ export function ConsultaForm({
         procedures: data.procedures,
         amount: data.amount,
         payment_method: data.payment_method as any,
+        account_type: data.account_type,
         card_machine: data.card_machine,
         installments: data.installments,
         card_fee_percent: feeCalc.percent,
@@ -123,6 +141,7 @@ export function ConsultaForm({
         procedures: [],
         amount: 0,
         payment_method: undefined,
+        account_type: undefined,
         card_machine: undefined,
         installments: undefined,
       })
@@ -307,6 +326,7 @@ export function ConsultaForm({
               onClick={() => {
                 form.setValue('payment_method', pm as any, { shouldValidate: true })
                 if (pm !== 'CARTÃO DE CRÉDITO') {
+                  form.setValue('_autoPJ', false)
                   form.setValue('card_machine', undefined)
                   form.setValue('installments', undefined)
                 }
@@ -316,6 +336,15 @@ export function ConsultaForm({
             </Button>
           ))}
         </div>
+      </div>
+
+      <div>
+        <AccountTypeField
+          value={form.watch('account_type')}
+          paymentMethod={payment}
+          onChange={(v) => form.setValue('account_type', v, { shouldValidate: true })}
+          error={form.formState.errors.account_type?.message}
+        />
       </div>
 
       {payment === 'CARTÃO DE CRÉDITO' && (

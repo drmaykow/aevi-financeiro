@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Badge } from '@/components/ui/badge'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import pb from '@/lib/pocketbase/client'
+import { AccountTypeField } from '@/components/financeiro/AccountTypeField'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/hooks/use-toast'
 
@@ -34,8 +35,20 @@ export function EditTransactionModal({
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState<any>({})
+  const [accountTypeError, setAccountTypeError] = useState('')
   const [machines, setMachines] = useState<CardMachine[]>([])
   const [proceduresList, setProceduresList] = useState<Procedure[]>([])
+
+  // Crédito é sempre conta PJ: marca e trava automaticamente
+  useEffect(() => {
+    if (formData.payment_method === 'CARTÃO DE CRÉDITO') {
+      if (formData.account_type !== 'PJ') {
+        setFormData((prev: any) => ({ ...prev, account_type: 'PJ', _autoPJ: true }))
+      }
+    } else if (formData.payment_method && formData.account_type === 'PJ' && formData._autoPJ) {
+      setFormData((prev: any) => ({ ...prev, account_type: '', _autoPJ: false }))
+    }
+  }, [formData.payment_method, formData.account_type, formData._autoPJ])
 
   useEffect(() => {
     if (open) {
@@ -81,12 +94,20 @@ export function EditTransactionModal({
         payment_method: transaction.payment_method || '',
         card_machine: transaction.card_machine || '',
         installments: transaction.installments || 1,
+        account_type: transaction.account_type || '',
+        _autoPJ: false,
       })
     }
   }, [transaction])
 
   const handleSubmit = async () => {
     if (!transaction?.id) return
+    // Conta recebida é obrigatória para entradas
+    if (transaction.type === 'entry' && !formData.account_type) {
+      setAccountTypeError('Selecione a conta recebida (PJ ou PF)')
+      return
+    }
+    setAccountTypeError('')
     setLoading(true)
     try {
       const amount = Number(formData.amount)
@@ -100,6 +121,7 @@ export function EditTransactionModal({
         procedures: Array.isArray(formData.procedures) ? formData.procedures : [],
         patient_source: formData.patient_source,
         payment_method: formData.payment_method,
+        account_type: formData.account_type || null,
       }
 
       if (formData.payment_method === 'CARTÃO DE CRÉDITO') {
@@ -118,6 +140,8 @@ export function EditTransactionModal({
         payload.card_fee_percent = feePercent
         payload.card_fee_amount = feeAmount
         payload.net_amount = netAmount
+      } else if (formData.payment_method !== 'CARTÃO DE CRÉDITO' && formData._autoPJ) {
+        payload.account_type = null
       } else if (transaction.type === 'entry') {
         payload.card_machine = null
         payload.installments = null
@@ -218,7 +242,13 @@ export function EditTransactionModal({
                 <Label>Método de Pagamento</Label>
                 <Select
                   value={formData.payment_method}
-                  onValueChange={(val) => setFormData({ ...formData, payment_method: val })}
+                  onValueChange={(val) =>
+                    setFormData((prev: any) => ({
+                      ...prev,
+                      payment_method: val,
+                      _autoPJ: false,
+                    }))
+                  }
                 >
                   <SelectTrigger className="rounded-xl h-11 bg-muted/50 border-transparent">
                     <SelectValue placeholder="Selecione o método" />
@@ -229,6 +259,17 @@ export function EditTransactionModal({
                     <SelectItem value="CARTÃO DE CRÉDITO">CARTÃO DE CRÉDITO</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-2">
+                <AccountTypeField
+                  value={formData.account_type || undefined}
+                  paymentMethod={formData.payment_method}
+                  onChange={(v) => {
+                    setFormData((prev: any) => ({ ...prev, account_type: v }))
+                    setAccountTypeError('')
+                  }}
+                  error={accountTypeError}
+                />
               </div>
               {formData.payment_method === 'CARTÃO DE CRÉDITO' && (
                 <>
@@ -378,7 +419,9 @@ export function EditTransactionModal({
           <Button
             onClick={handleSubmit}
             disabled={
-              loading || (formData.payment_method === 'CARTÃO DE CRÉDITO' && !formData.card_machine)
+              loading ||
+              (formData.payment_method === 'CARTÃO DE CRÉDITO' && !formData.card_machine) ||
+              (formData.payment_method && !formData.account_type)
             }
             className="w-full rounded-full bg-primary hover:bg-primary/90 h-11 mt-4"
           >

@@ -22,6 +22,7 @@ import {
   FormMessage,
 } from '@/components/ui/form'
 import { useToast } from '@/hooks/use-toast'
+import { AccountTypeField } from '@/components/financeiro/AccountTypeField'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -43,6 +44,8 @@ const entrySchema = z
     patient_source: z.string().optional(),
     procedures: z.array(z.string()).optional(),
     payment_method: z.enum(['PIX', 'DINHEIRO', 'CARTÃO DE CRÉDITO']),
+    account_type: z.enum(['PJ', 'PF'], { message: 'Selecione a conta recebida (PJ ou PF)' }),
+    _autoPJ: z.boolean().optional(),
     card_machine: z.string().optional(),
     installments: z.number().min(1).max(12).optional(),
     amount: z.number().positive('Valor deve ser maior que zero'),
@@ -96,6 +99,8 @@ export function UnifiedEntryForm({
       patient_source: '',
       procedures: [],
       payment_method: 'PIX',
+      account_type: undefined,
+      _autoPJ: false,
       card_machine: '',
       installments: 1,
       amount: 0,
@@ -109,6 +114,23 @@ export function UnifiedEntryForm({
   const watchInstallments = form.watch('installments')
   const watchAmount = form.watch('amount')
   const watchDoctor = form.watch('doctor')
+
+  // Crédito é sempre conta PJ: marca e trava automaticamente
+  useEffect(() => {
+    if (watchPaymentMethod === 'CARTÃO DE CRÉDITO') {
+      if (form.watch('account_type') !== 'PJ') {
+        form.setValue('account_type', 'PJ', { shouldValidate: true })
+        form.setValue('_autoPJ', true)
+      }
+    } else if (
+      watchPaymentMethod &&
+      form.watch('account_type') === 'PJ' &&
+      form.getValues('_autoPJ')
+    ) {
+      form.setValue('account_type', undefined, { shouldValidate: false })
+      form.setValue('_autoPJ', false)
+    }
+  }, [watchPaymentMethod, form])
 
   const calculations = useMemo(() => {
     let feePercent = 0
@@ -142,6 +164,7 @@ export function UnifiedEntryForm({
         card_fee_percent: calculations.feePercent,
         card_fee_amount: calculations.feeAmount,
         net_amount: calculations.netAmount,
+        account_type: data.account_type,
       })
       toast({ title: 'Sucesso', description: 'Entrada registrada com sucesso!' })
       form.reset()
@@ -411,6 +434,13 @@ export function UnifiedEntryForm({
             )}
           />
         </div>
+
+        <AccountTypeField
+          value={form.watch('account_type')}
+          paymentMethod={watchPaymentMethod}
+          onChange={(v) => form.setValue('account_type', v, { shouldValidate: true })}
+          error={form.formState.errors.account_type?.message}
+        />
 
         {watchPaymentMethod === 'CARTÃO DE CRÉDITO' && (
           <div className="grid grid-cols-2 gap-4 p-4 bg-muted/30 rounded-2xl border border-border">
