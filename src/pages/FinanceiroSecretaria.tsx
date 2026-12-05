@@ -251,6 +251,8 @@ export default function FinanceiroSecretaria() {
                     ? [(tx.procedures as string).trim()]
                     : []
 
+                const isPF = tx.account_type === 'PF'
+
                 const cardTitle =
                   tx.patient ||
                   (tx.type === 'exit' && tx.category === 'ESTORNO DE TAXA'
@@ -269,21 +271,22 @@ export default function FinanceiroSecretaria() {
                           : 'bg-white',
                     )}
                   >
-                    {tx.account_type && (
-                      <span
-                        className={cn(
-                          'absolute top-2 right-2 text-[10px] font-bold uppercase leading-none px-1.5 py-0.5 rounded-full border bg-transparent select-none pointer-events-none',
-                          tx.account_type === 'PJ'
-                            ? 'text-green-800 border-green-800/40'
-                            : 'text-zinc-700 border-zinc-400/60',
-                        )}
-                      >
-                        {tx.account_type}
-                      </span>
-                    )}
-
                     <div className="flex-1 min-w-0 pr-4">
-                      <p className="font-bold text-sm truncate">{cardTitle}</p>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <p className="font-bold text-sm truncate min-w-0">{cardTitle}</p>
+                        {tx.account_type && (
+                          <span
+                            className={cn(
+                              'shrink-0 text-[10px] font-bold uppercase leading-none px-1.5 py-0.5 rounded-full border bg-transparent select-none',
+                              tx.account_type === 'PJ'
+                                ? 'text-green-800 border-green-800/40'
+                                : 'text-zinc-700 border-zinc-400/60',
+                            )}
+                          >
+                            {tx.account_type}
+                          </span>
+                        )}
+                      </div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                         {proceduresList.length > 0 ? (
                           <span
@@ -318,7 +321,7 @@ export default function FinanceiroSecretaria() {
 
                       <div className="flex flex-col items-center justify-center pl-1 pr-1 border-l border-border/40">
                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
-                          NF
+                          {isPF ? 'RS' : 'NF'}
                         </span>
                         <Checkbox
                           checked={!!tx.nf_emitida}
@@ -330,11 +333,19 @@ export default function FinanceiroSecretaria() {
                               : 'border-muted-foreground/40 hover:border-muted-foreground bg-white'
                           }`}
                           title={
-                            tx.nf_emitida
-                              ? 'NF emitida (clique para marcar como pendente)'
-                              : 'NF pendente (clique para marcar como emitida)'
+                            isPF
+                              ? tx.nf_emitida
+                                ? 'Recibo Saúde emitido (clique para marcar como pendente)'
+                                : 'Recibo Saúde pendente (clique para marcar como emitido)'
+                              : tx.nf_emitida
+                                ? 'NF emitida (clique para marcar como pendente)'
+                                : 'NF pendente (clique para marcar como emitida)'
                           }
-                          aria-label="Controle de emissão de NF"
+                          aria-label={
+                            isPF
+                              ? 'Controle de emissão de Recibo Saúde'
+                              : 'Controle de emissão de NF'
+                          }
                         />
                       </div>
                       {(!tx.created ||
