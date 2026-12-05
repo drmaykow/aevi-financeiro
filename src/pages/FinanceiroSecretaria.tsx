@@ -277,10 +277,10 @@ export default function FinanceiroSecretaria() {
                         {tx.account_type && (
                           <span
                             className={cn(
-                              'shrink-0 text-[10px] font-bold uppercase leading-none px-1.5 py-0.5 rounded-full border bg-transparent select-none',
+                              'shrink-0 text-[10px] font-bold uppercase leading-none px-1.5 py-0.5 rounded-full border select-none',
                               tx.account_type === 'PJ'
-                                ? 'text-green-800 border-green-800/40'
-                                : 'text-zinc-700 border-zinc-400/60',
+                                ? 'bg-white text-black border-black'
+                                : 'bg-black text-white border-black',
                             )}
                           >
                             {tx.account_type}
